@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>!YEAH – sociálna sieť</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        :root {
+            --bg: #ffffff;
+            --card: #f7f9f9;
+            --text: #0f1419;
+            --text-secondary: #536471;
+            --border: #eff3f4;
+            --accent: #1d9bf0;
+            --shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+        body.dark {
+            --bg: #000000;
+            --card: #16181c;
+            --text: #e7e9ea;
+            --text-secondary: #71767b;
+            --border: #2f3336;
+            --accent: #1d9bf0;
+            --shadow: 0 2px 8px rgba(255,255,255,0.03);
+        }
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, sans-serif;
+            transition: background 0.2s;
+        }
+        .container { max-width: 600px; margin: 0 auto; padding: 0 12px 80px 12px; }
+        .header {
+            position: sticky; top: 0; background: var(--bg); backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border); padding: 12px 0;
+            display: flex; justify-content: space-between; align-items: center; z-index: 10;
+        }
+        .logo { font-size: 1.8rem; font-weight: 800; background: linear-gradient(135deg, #1d9bf0, #8b5cf6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .user-info { display: flex; align-items: center; gap: 12px; }
+        .username-badge { font-weight: 600; color: var(--accent); }
+        .theme-toggle, .auth-btn {
+            background: var(--card); border: 1px solid var(--border); padding: 8px 14px;
+            border-radius: 40px; cursor: pointer; font-weight: 600; color: var(--text);
+        }
+        .auth-btn.primary { background: var(--accent); color: white; border: none; }
+        .post-card {
+            background: var(--card); border-radius: 20px; padding: 12px 16px;
+            margin-bottom: 12px; border: 1px solid var(--border);
+        }
+        .post-header { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+        .username { font-weight: 700; }
+        .time { font-size: 0.8rem; color: var(--text-secondary); }
+        .post-text { font-size: 1rem; margin: 8px 0; white-space: pre-wrap; word-break: break-word; }
+        .post-image { max-width: 100%; border-radius: 16px; margin: 10px 0; max-height: 400px; object-fit: cover; }
+        .repost-badge { color: var(--text-secondary); font-size: 0.75rem; margin-bottom: 6px; }
+        .actions { display: flex; gap: 24px; margin-top: 12px; }
+        .action-btn {
+            background: none; border: none; display: inline-flex; align-items: center;
+            gap: 6px; font-size: 0.9rem; color: var(--text-secondary);
+            cursor: pointer; padding: 4px 8px; border-radius: 30px;
+        }
+        .action-btn.liked { color: #f91880; }
+        .action-btn:hover { background: rgba(29,155,240,0.1); }
+        .compose {
+            background: var(--card); border-radius: 20px; padding: 16px;
+            margin-bottom: 20px; border: 1px solid var(--border);
+        }
+        textarea, input {
+            width: 100%; background: transparent; border: 1px solid var(--border);
+            border-radius: 16px; padding: 12px; font-size: 1rem;
+            color: var(--text); resize: vertical; margin-bottom: 12px;
+        }
+        button { background: var(--accent); color: white; border: none; padding: 8px 20px; border-radius: 40px; font-weight: 600; cursor: pointer; }
+        .modal {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7); display: flex; align-items: center;
+            justify-content: center; z-index: 1000;
+        }
+        .modal-content { background: var(--card); max-width: 90%; width: 400px; border-radius: 28px; padding: 24px; }
+        .hidden { display: none; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+        .tab { padding: 10px 16px; cursor: pointer; font-weight: 600; }
+        .tab.active { color: var(--accent); border-bottom: 2px solid var(--accent); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="logo">!YEAH</div>
+        <div class="user-info">
+            <span id="usernameDisplay" class="username-badge hidden"></span>
+            <button id="themeToggle" class="theme-toggle">🌙</button>
+            <button id="authModalBtn" class="auth-btn primary">Prihlásiť</button>
+            <button id="logoutBtn" class="auth-btn hidden">Odhlásiť</button>
+        </div>
+    </div>
+
+    <div id="composeArea" class="compose hidden">
+        <textarea id="postText" rows="3" placeholder="Čo sa deje?!"></textarea>
+        <input type="file" id="postImage" accept="image/*">
+        <button id="submitPostBtn">📢 Publikovať</button>
+    </div>
+
+    <div class="tabs">
+        <div class="tab active" data-tab="global">🌍 Globálne</div>
+        <div class="tab" data-tab="personal">🎯 Pre teba</div>
+    </div>
+
+    <div id="feedContainer"></div>
+</div>
+
+<div id="authModal" class="modal hidden">
+    <div class="modal-content">
+        <h3 id="authTitle">Prihlásenie</h3>
+        <input type="text" id="authUsername" placeholder="Používateľské meno">
+        <input type="password" id="authPassword" placeholder="Heslo">
+        <div style="display: flex; gap: 12px; margin-top: 16px;">
+            <button id="authSubmitBtn">Pokračovať</button>
+            <button id="switchAuthBtn">Registrovať sa</button>
+            <button id="closeModalBtn">Zrušiť</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- GLOBÁLNE PREMENNÉ ----------
+    let currentUser = null;
+    let currentTab = 'global';
+    let allPosts = [];          // aktuálne zobrazené príspevky
+    let userLikes = new Set();  // ID príspevkov, ktoré používateľ lajkol
+
+    // ---------- POMOCNÉ FUNKCIE ----------
+    const api = async (url, options = {}) => {
+        const res = await fetch(url, {
+            ...options,
+            headers: { 'Content-Type': 'application/json', ...options.headers }
+        });
+        if (!res.ok) throw new Error((await res.json()).error || 'Chyba');
+        return res.json();
+    };
+
+    const formatTime = (dateStr) => {
+        const d = new Date(dateStr);
+        const now = new Date();
+        const diff = Math.floor((now - d) / 1000 / 60);
+        if (diff < 1) return 'práve teraz';
+        if (diff < 60) return `${diff} min`;
+        if (diff < 1440) return `${Math.floor(diff / 60)} h`;
+        return `${Math.floor(diff / 1440)} d`;
+    };
+
+    const escapeHtml = (str) => str.replace(/[&<>]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
+
+    // Načítanie všetkých lajkov používateľa naraz (batch)
+    async function loadUserLikes() {
+        if (!currentUser) return;
+        try {
+            const likedIds = await api('/api/likes/batch');
+            userLikes = new Set(likedIds);
+        } catch(e) { console.error(e); }
+    }
+
+    // Vykreslenie feedu z allPosts (žiadne nové fetchovanie)
+    function renderFeed() {
+        const container = document.getElementById('feedContainer');
+        if (!allPosts.length) {
+            container.innerHTML = '<div style="text-align:center;padding:40px;">Žiadne príspevky. Buď prvý!</div>';
+            return;
+        }
+        container.innerHTML = allPosts.map(post => {
+            const isLiked = userLikes.has(post.id);
+            let repostHtml = '';
+            if (post.type === 'repost' && post.originalPost) {
+                repostHtml = `<div class="repost-badge">🔁 Repost od @${escapeHtml(post.author)}</div>
+                              <div class="post-card" style="margin-left: 16px; margin-top: 4px;">
+                                <div class="post-header"><span class="username">@${escapeHtml(post.originalPost.author)}</span></div>
+                                <div class="post-text">${escapeHtml(post.originalPost.text)}</div>
+                                ${post.originalPost.imageUrl ? `<img src="${post.originalPost.imageUrl}" class="post-image">` : ''}
+                              </div>`;
+                if (post.text) repostHtml += `<div class="post-text" style="margin-top: 8px;">💬 ${escapeHtml(post.text)}</div>`;
+            } else {
+                repostHtml = `<div class="post-text">${escapeHtml(post.text)}</div>`;
+            }
+            return `
+                <div class="post-card" data-id="${post.id}">
+                    <div class="post-header">
+                        <span class="username">@${escapeHtml(post.author)}</span>
+                        <span class="time">${formatTime(post.createdAt)}</span>
+                    </div>
+                    ${repostHtml}
+                    ${post.imageUrl && post.type !== 'repost' ? `<img src="${post.imageUrl}" class="post-image">` : ''}
+                    <div class="actions">
+                        <button class="action-btn like-btn ${isLiked ? 'liked' : ''}" data-id="${post.id}">❤️ <span class="like-count">${post.likesCount || 0}</span></button>
+                        <button class="action-btn repost-btn" data-id="${post.id}">🔁 <span class="repost-count">${post.repostCount || 0}</span></button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // Aktualizácia lajku lokálne (bez re-renderu celého feedu)
+    async function handleLike(postId, btnElement) {
+        if (!currentUser) { alert('Prihláste sa pre lajkovanie'); return; }
+        const wasLiked = userLikes.has(postId);
+        const newLikeState = !wasLiked;
+        // Optimistická aktualizácia UI
+        if (newLikeState) {
+            userLikes.add(postId);
+            btnElement.classList.add('liked');
+            // Zvýšenie počítadla
+            const countSpan = btnElement.querySelector('.like-count');
+            countSpan.innerText = parseInt(countSpan.innerText) + 1;
+        } else {
+            userLikes.delete(postId);
+            btnElement.classList.remove('liked');
+            const countSpan = btnElement.querySelector('.like-count');
+            countSpan.innerText = parseInt(countSpan.innerText) - 1;
+        }
+        // Zavoláme API na server
+        try {
+            await api(`/api/like/${postId}`, { method: 'POST' });
+            // Aktualizujeme aj v allPosts (pre prípad, že neskôr dôjde k re-renderu)
+            const post = allPosts.find(p => p.id === postId);
+            if (post) {
+                if (newLikeState) post.likesCount++;
+                else post.likesCount--;
+            }
+        } catch(err) {
+            // Vrátime späť pri chybe
+            if (newLikeState) {
+                userLikes.delete(postId);
+                btnElement.classList.remove('liked');
+                const countSpan = btnElement.querySelector('.like-count');
+                countSpan.innerText = parseInt(countSpan.innerText) - 1;
+            } else {
+                userLikes.add(postId);
+                btnElement.classList.add('liked');
+                const countSpan = btnElement.querySelector('.like-count');
+                countSpan.innerText = parseInt(countSpan.innerText) + 1;
+            }
+            alert('Chyba pri ukladaní lajku');
+        }
+    }
+
+    // Načítanie feedu podľa aktuálneho tabu
+    async function loadFeed() {
+        if (!currentUser && currentTab === 'personal') {
+            allPosts = [];
+            renderFeed();
+            document.getElementById('feedContainer').innerHTML = '<div style="text-align:center;padding:40px;">Prihláste sa pre personalizovaný obsah</div>';
+            return;
+        }
+        const endpoint = currentTab === 'global' ? '/api/feed' : '/api/personalized';
+        try {
+            const posts = await api(endpoint);
+            allPosts = posts;
+            renderFeed();
+            // Pripojenie eventov na tlačidlá (delegovanie cez container)
+            attachEvents();
+        } catch(e) { console.error(e); }
+    }
+
+    // Delegovanie udalostí (pre lajky a reposty)
+    function attachEvents() {
+        const container = document.getElementById('feedContainer');
+        // Odstránime staré eventy a pridáme nové
+        container.querySelectorAll('.like-btn').forEach(btn => {
+            btn.removeEventListener('click', btn._listener);
+            const listener = async (e) => {
+                e.stopPropagation();
+                const postId = parseInt(btn.dataset.id);
+                await handleLike(postId, btn);
+            };
+            btn.addEventListener('click', listener);
+            btn._listener = listener;
+        });
+        container.querySelectorAll('.repost-btn').forEach(btn => {
+            btn.removeEventListener('click', btn._listener);
+            const listener = async () => {
+                if (!currentUser) { alert('Prihláste sa pre repost'); return; }
+                const postId = parseInt(btn.dataset.id);
+                const comment = prompt('Napíš vlastný komentár k repostu (voliteľné):');
+                const formData = new FormData();
+                if (comment) formData.append('comment', comment);
+                const res = await fetch(`/api/repost/${postId}`, { method: 'POST', body: formData });
+                if (res.ok) {
+                    alert('Repostnuté!');
+                    loadFeed(); // obnovíme feed
+                } else alert('Chyba pri reposte');
+            };
+            btn.addEventListener('click', listener);
+            btn._listener = listener;
+        });
+    }
+
+    // ---------- AUTH LOGIKA ----------
+    const modal = document.getElementById('authModal');
+    const authTitle = document.getElementById('authTitle');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
+    const switchBtn = document.getElementById('switchAuthBtn');
+    let isLogin = true;
+
+    function openModal() { modal.classList.remove('hidden'); }
+    function closeModal() { modal.classList.add('hidden'); }
+    switchBtn.onclick = () => {
+        isLogin = !isLogin;
+        authTitle.innerText = isLogin ? 'Prihlásenie' : 'Registrácia';
+        switchBtn.innerText = isLogin ? 'Registrovať sa' : 'Prihlásiť sa';
+    };
+    authSubmitBtn.onclick = async () => {
+        const username = document.getElementById('authUsername').value.trim();
+        const password = document.getElementById('authPassword').value.trim();
+        if (!username || !password) return alert('Vyplň obe polia');
+        const endpoint = isLogin ? '/api/login' : '/api/register';
+        const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            closeModal();
+            await loadCurrentUser();
+            await loadUserLikes();
+            loadFeed();
+        } else alert(data.error);
+    };
+    document.getElementById('closeModalBtn').onclick = closeModal;
+    document.getElementById('authModalBtn').onclick = openModal;
+    document.getElementById('logoutBtn').onclick = async () => {
+        await fetch('/api/logout', { method: 'POST' });
+        currentUser = null;
+        userLikes.clear();
+        updateUI();
+        loadFeed();
+    };
+
+    async function loadCurrentUser() {
+        const res = await fetch('/api/me');
+        const data = await res.json();
+        currentUser = data.user;
+        updateUI();
+        if (currentUser) await loadUserLikes();
+    }
+
+    function updateUI() {
+        const authBtn = document.getElementById('authModalBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const composeArea = document.getElementById('composeArea');
+        const usernameSpan = document.getElementById('usernameDisplay');
+        if (currentUser) {
+            authBtn.classList.add('hidden');
+            logoutBtn.classList.remove('hidden');
+            composeArea.classList.remove('hidden');
+            usernameSpan.classList.remove('hidden');
+            usernameSpan.innerText = `@${currentUser.username}`;
+        } else {
+            authBtn.classList.remove('hidden');
+            logoutBtn.classList.add('hidden');
+            composeArea.classList.add('hidden');
+            usernameSpan.classList.add('hidden');
+        }
+    }
+
+    // Pridanie príspevku
+    document.getElementById('submitPostBtn').onclick = async () => {
+        if (!currentUser) return alert('Prihláste sa');
+        const text = document.getElementById('postText').value.trim();
+        if (!text) return alert('Text je povinný');
+        const fileInput = document.getElementById('postImage');
+        const formData = new FormData();
+        formData.append('text', text);
+        if (fileInput.files[0]) formData.append('image', fileInput.files[0]);
+        const res = await fetch('/api/post', { method: 'POST', body: formData });
+        if (res.ok) {
+            document.getElementById('postText').value = '';
+            fileInput.value = '';
+            loadFeed(); // obnovíme feed
+        } else {
+            const err = await res.json();
+            alert(err.error);
+        }
+    };
+
+    // Tab prepínanie
+    document.querySelectorAll('.tab').forEach(tab => {
+        tab.onclick = () => {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            currentTab = tab.dataset.tab;
+            loadFeed();
+        };
+    });
+
+    // Tmavý režim
+    const themeToggle = document.getElementById('themeToggle');
+    const setTheme = (theme) => {
+        if (theme === 'dark') document.body.classList.add('dark');
+        else document.body.classList.remove('dark');
+        localStorage.setItem('theme', theme);
+        themeToggle.innerText = theme === 'dark' ? '☀️' : '🌙';
+    };
+    const saved = localStorage.getItem('theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    setTheme(saved);
+    themeToggle.onclick = () => {
+        const isDark = document.body.classList.contains('dark');
+        setTheme(isDark ? 'light' : 'dark');
+    };
+
+    // Inicializácia
+    loadCurrentUser().then(() => {
+        loadFeed();
+        setInterval(() => { if (currentUser) loadFeed(); }, 20000); // auto-refresh každých 20s
+    });
+</script>
+</body>
+</html>

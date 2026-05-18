@@ -1,0 +1,11 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+README.md
+.vscode
+.idea
+data/*.json
+!data/.gitkeep
+public/uploads/*
+!public/uploads/.gitkeep
